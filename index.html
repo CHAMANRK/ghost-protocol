@@ -2,22 +2,40 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e0b">
 <title>Ghost Protocol</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
-  <div id="term" aria-live="polite"></div>
-  <div id="chips"></div>
-  <form id="form" autocomplete="off">
-    <span id="prompt">ghost@laptop:~$</span>
-    <input id="input" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="command">
-  </form>
+  <div id="mapwrap">
+    <canvas id="map"></canvas>
+    <div id="hud">
+      <div id="zone"></div>
+      <div id="obj"></div>
+      <div id="stats"></div>
+    </div>
+    <div id="joy"><div id="knob"></div></div>
+    <button id="hackbtn" type="button" disabled><span id="hacktxt">HACK</span><small id="hackdev"></small></button>
+  </div>
+  <div id="panel">
+    <div id="panelbar">
+      <span id="paneltitle">Terminal</span>
+      <button id="closeterm" type="button">Band karo</button>
+    </div>
+    <div id="term" aria-live="polite"></div>
+    <div id="chips"></div>
+    <form id="form" autocomplete="off">
+      <span id="prompt">ghost@laptop:~$</span>
+      <input id="input" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="command">
+    </form>
+  </div>
 </div>
 <script src="js/world.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/maplogic.js"></script>
+<script src="js/mapview.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

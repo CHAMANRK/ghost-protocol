@@ -32,12 +32,12 @@
 
   function bootLines() {
     return [
-      L('GHOST PROTOCOL  v0.1  (Step 1)', 'news'),
+      L('GHOST PROTOCOL  v0.2  (Step 2: map)', 'news'),
       L('--------------------------------', 'sys'),
       L('Tu shehar ka sabse tez hacker hai. Har device tera target.', 'out'),
       L('Koi NPC tujhe haraa nahi sakta. Tu hamesha sabse powerful hai.', 'out'),
       L('', 'out'),
-      L("'help' likh ya neeche ke buttons daba. Pehle 'scan' chala.", 'info'),
+      L("Map pe chal, device ke paas HACK daba. Pehle 'scan' chala. 'help' = commands.", 'info'),
       L('IP ya file naam pe tap karke seedha chala sakta hai.', 'sys'),
     ];
   }

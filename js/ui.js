@@ -1,17 +1,20 @@
-/* Ghost Protocol - terminal UI */
+/* Ghost Protocol - terminal panel + map glue */
 (function () {
   'use strict';
 
   const SAVE_KEY = 'gp_save_v1';
+  const app = document.getElementById('app');
   const term = document.getElementById('term');
   const form = document.getElementById('form');
   const input = document.getElementById('input');
   const promptEl = document.getElementById('prompt');
   const chipsEl = document.getElementById('chips');
+  const closeBtn = document.getElementById('closeterm');
   const CHIPS = ['scan', 'status', 'ls', 'bruteforce', 'disconnect', 'help', 'clear'];
 
   let state = load() || GP.newState();
   let busy = false;
+  let view = null;
   const history = [];
   let hIdx = 0;
 
@@ -45,7 +48,7 @@
   function setBusy(b) {
     busy = b;
     input.disabled = b;
-    if (!b) { setPrompt(); }
+    if (!b) setPrompt();
   }
 
   async function printLines(lines) {
@@ -55,6 +58,17 @@
     }
   }
 
+  function isOpen() { return app.classList.contains('termopen'); }
+  function openPanel() {
+    app.classList.add('termopen');
+    term.scrollTop = term.scrollHeight;
+    if (window.matchMedia('(pointer:fine)').matches) input.focus();
+  }
+  function closePanel() {
+    app.classList.remove('termopen');
+    input.blur();
+  }
+
   async function exec(cmd) {
     cmd = cmd.trim();
     if (busy || !cmd) return;
@@ -62,16 +76,29 @@
     addLine(promptEl.textContent + ' ' + cmd, 'cmd');
     history.push(cmd);
     hIdx = history.length;
+
+    // signal guard: device ke zone me hi connect hoga
+    const w = cmd.split(/\s+/);
+    if (w[0].toLowerCase() === 'connect' && view) {
+      const msg = GPMap.guardConnect(state, view.getZone(), w[1]);
+      if (msg) {
+        addLine(msg, 'err');
+        setBusy(false);
+        return;
+      }
+    }
+
     const res = GP.run(state, cmd);
     if (res.clear) term.innerHTML = '';
     if (res.reset) {
       term.innerHTML = '';
+      if (view) view.resetPos();
       await printLines(GP.bootLines());
     }
     await printLines(res.lines);
     save();
     setBusy(false);
-    if (window.matchMedia('(pointer:fine)').matches) input.focus();
+    if (isOpen() && window.matchMedia('(pointer:fine)').matches) input.focus();
   }
 
   form.addEventListener('submit', function (e) {
@@ -94,6 +121,8 @@
     if (t) exec(t.getAttribute('data-cmd'));
   });
 
+  closeBtn.addEventListener('click', closePanel);
+
   CHIPS.forEach(function (c) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -102,6 +131,17 @@
     b.addEventListener('click', function () { exec(c); });
     chipsEl.appendChild(b);
   });
+
+  view = GPView.init({
+    state: state,
+    isOpen: isOpen,
+    onClose: closePanel,
+    onHack: function (hs) {
+      openPanel();
+      exec('connect ' + hs.id);
+    },
+  });
+  window.GP_VIEW = view;
 
   (async function start() {
     setBusy(true);
