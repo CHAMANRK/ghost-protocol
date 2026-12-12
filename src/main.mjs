@@ -1,0 +1,138 @@
+// Ghost Protocol v0.3: zinda 3D shehar. Sab jodta hai: sim + render + player + camera.
+import { WebGLRenderer, Scene, PerspectiveCamera, PCFShadowMap, Vector3, Color } from 'three';
+import { buildCity, groundH } from './city.mjs';
+import { Signal } from './signals.mjs';
+import { Traffic } from './traffic.mjs';
+import { Peds } from './peds.mjs';
+import { Clock } from './clock.mjs';
+import { RNG } from './rng.mjs';
+import { N, P } from './config.mjs';
+import { buildWorld } from './world.mjs';
+import { Vehicles } from './vehicles.mjs';
+import { Humans, PlayerModel } from './humans.mjs';
+import { Sky } from './sky.mjs';
+import { Controls } from './controls.mjs';
+import { Hud } from './hud.mjs';
+
+const canvas = document.getElementById('gl');
+const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
+const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+
+const scene = new Scene();
+const camera = new PerspectiveCamera(62, 1, 0.4, 1100);
+
+// ---- sim ----
+const rng = new RNG(2024);
+const city = buildCity(11);
+const signals = city.inters.map((I) => new Signal(I, city, rng));
+const traffic = new Traffic(city, signals, rng);
+traffic.spawn('car', 36); traffic.spawn('bike', 24); traffic.spawn('auto', 10); traffic.spawn('bus', 4);
+const clock = new Clock(16.5, 0.5);
+const peds = new Peds(city, signals, rng, 110, clock.hour);
+
+// ---- render objects ----
+const world = buildWorld(city, scene, aniso);
+const sky = new Sky(scene);
+const vehicles = new Vehicles(scene, traffic.vehicles);
+const humans = new Humans(scene, peds.list);
+const playerModel = new PlayerModel(scene);
+const controls = new Controls(canvas);
+const hud = new Hud(city, clock);
+
+// ---- player ----
+const player = { x: city.spawn.x, y: city.spawn.y, z: 0.15, vx: 0, vy: 0, yaw: 0, hx: 0, hy: 1, speed: 0 };
+controls.yaw = 0.95; player.hx = 0; player.hy = -1; player.yaw = Math.PI / 2; // camera sadak ki taraf, player ghar ki taraf
+const solids = city.solids;
+const R_PLAYER = 0.42;
+const hits = (x, y) => { for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (x > s.x0 - R_PLAYER && x < s.x1 + R_PLAYER && y > s.y0 - R_PLAYER && y < s.y1 + R_PLAYER) return true; } return false; };
+const LIM = (N * P) / 2 + 2 * P;
+
+function updatePlayer(dt) {
+  controls.poll(dt);
+  const yaw = controls.yaw;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const wantX = fx * controls.my + rx * controls.mx, wantY = fz * controls.my + rz * controls.mx;
+  const sp = controls.run ? 6.6 : 2.7;
+  const k = Math.min(1, dt * 12);
+  player.vx += (wantX * sp - player.vx) * k; player.vy += (wantY * sp - player.vy) * k;
+  let nx = player.x + player.vx * dt, ny = player.y + player.vy * dt;
+  if (!hits(nx, player.y)) player.x = nx; else player.vx = 0;
+  if (!hits(player.x, ny)) player.y = ny; else player.vy = 0;
+  player.x = Math.max(-LIM, Math.min(LIM, player.x)); player.y = Math.max(-LIM, Math.min(LIM, player.y));
+  player.speed = Math.hypot(player.vx, player.vy);
+  if (player.speed > 0.25) { player.hx = player.vx / player.speed; player.hy = player.vy / player.speed; }
+  const target = -Math.atan2(player.hy, player.hx);
+  let d = target - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  player.yaw += d * Math.min(1, dt * 12);
+  player.z += (groundH(player.x, player.y) - player.z) * Math.min(1, dt * 18);
+}
+
+const camPos = new Vector3(), focus = new Vector3(), camTarget = new Vector3();
+function updateCamera(dt) {
+  focus.set(player.x, player.z + 1.55, player.y);
+  const cp = Math.cos(controls.pitch), sp = Math.sin(controls.pitch);
+  const d = controls.dist;
+  // camera imaarat ke andar/upar na jaye: focus se camera tak chalke pehli imaarat pe ruk jao
+  const dx = Math.sin(controls.yaw) * cp, dy = sp, dz = Math.cos(controls.yaw) * cp;
+  let dd = d;
+  for (let t = 1.2; t <= d; t += 0.6) {
+    const px = focus.x + dx * t, py = focus.y + dy * t, pz = focus.z + dz * t;
+    let hit = false;
+    for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (px > s.x0 - 0.5 && px < s.x1 + 0.5 && pz > s.y0 - 0.5 && pz < s.y1 + 0.5 && py < s.h + 0.5) { hit = true; break; } }
+    if (hit) { dd = Math.max(2.8, t - 0.9); break; }
+  }
+  camTarget.set(focus.x + dx * dd, Math.max(0.6, focus.y + dy * dd), focus.z + dz * dd);
+  camPos.lerp(camTarget, Math.min(1, dt * 14));
+  camera.position.copy(camPos);
+  camera.lookAt(focus);
+}
+camPos.set(player.x, 4, player.y + 9);
+
+const obstacles = [];
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+const tmpCol = new Color();
+let last = performance.now(), first = true;
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
+  clock.update(dt);
+  for (let i = 0; i < signals.length; i++) signals[i].update(dt);
+  updatePlayer(dt);
+
+  obstacles.length = 0;
+  for (const p of peds.list) if (p.st !== 'inside') obstacles.push([p.x, p.y]);
+  obstacles.push([player.x, player.y]);
+  traffic.update(dt, obstacles);
+  peds.update(dt, clock.hour);
+
+  updateCamera(dt);
+  const { night } = sky.update(clock.hour, focus, camera.position);
+  world.updateSignals(signals);
+  world.facadeMat.emissiveIntensity = 0.7 * night;
+  world.lampHeads.material.color.copy(tmpCol.set('#9a9a96').lerp(new Color('#ffd9a0'), night));
+  world.lampPools.material.opacity = 0.5 * night;
+  world.lampPools.visible = night > 0.03;
+  vehicles.update(night);
+  humans.update();
+  playerModel.update(player.x, player.y, player.z, player.yaw, player.speed, dt);
+
+  renderer.render(scene, camera);
+  hud.update(dt, traffic.vehicles, player, now);
+  if (first) { first = false; document.getElementById('loading').style.display = 'none'; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// testing / aage hacking integration ke liye
+window.GP3D = {
+  city, traffic, peds, signals, clock, player, controls, camera, renderer, scene, world,
+  teleport(x, y) { player.x = x; player.y = y; },
+  setHour(h) { clock.hour = h; },
+};

@@ -99,7 +99,7 @@
     return best;
   }
 
-  function devices() { return (root.GP_WORLD || require('./world.js')).DEVICES; }
+  function devices() { return (root.GP_WORLD || require('../../js/world.js')).DEVICES; }
 
   // connect sirf usi jagah se jahan device hai (apna laptop kahin se bhi)
   function guardConnect(s, zone, arg) {

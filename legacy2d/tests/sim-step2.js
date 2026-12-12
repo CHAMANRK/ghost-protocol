@@ -1,6 +1,6 @@
 /* Step 2 sim (map logic): node tests/sim-step2.js  (project root se) */
 'use strict';
-const GP = require('../js/engine.js');
+const GP = require('../../js/engine.js');
 const M = require('../js/maplogic.js');
 
 let pass = 0, fail = 0;
