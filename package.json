@@ -1,11 +1,11 @@
 {
   "name": "ghost-protocol",
-  "version": "0.3.0",
+  "version": "0.003.0",
   "private": true,
   "description": "Ghost Protocol - zinda 3D shehar + fake hacking game",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/sim-step1.js && node tests/sim-city.mjs"
+    "test": "node tests/sim-step1.js && node tests/sim-city.mjs && node tests/spatial.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

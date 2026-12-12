@@ -1,4 +1,4 @@
-// Ghost Protocol v0.3: zinda 3D shehar. Sab jodta hai: sim + render + player + camera.
+// Ghost Protocol v0.003: zinda 3D shehar. Sab jodta hai: sim + render + player + camera.
 import { WebGLRenderer, Scene, PerspectiveCamera, PCFShadowMap, Vector3, Color } from 'three';
 import { buildCity, groundH } from './city.mjs';
 import { Signal } from './signals.mjs';
@@ -13,6 +13,7 @@ import { Humans, PlayerModel } from './humans.mjs';
 import { Sky } from './sky.mjs';
 import { Controls } from './controls.mjs';
 import { Hud } from './hud.mjs';
+import { makeGrid } from './spatial.mjs';
 
 const canvas = document.getElementById('gl');
 const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -46,7 +47,22 @@ const player = { x: city.spawn.x, y: city.spawn.y, z: 0.15, vx: 0, vy: 0, yaw: 0
 controls.yaw = 0.95; player.hx = 0; player.hy = -1; player.yaw = Math.PI / 2; // camera sadak ki taraf, player ghar ki taraf
 const solids = city.solids;
 const R_PLAYER = 0.42;
-const hits = (x, y) => { for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (x > s.x0 - R_PLAYER && x < s.x1 + R_PLAYER && y > s.y0 - R_PLAYER && y < s.y1 + R_PLAYER) return true; } return false; };
+const grid = makeGrid(solids, 20, 0.5);   // imaaratein grid me: player + camera check tez
+// gaadi ka oriented box (hx,hy = aage ki disha) + player radius
+const hitsVehicle = (x, y) => {
+  for (const v of traffic.vehicles) {
+    const dx = x - v.x, dy = y - v.y;
+    const along = dx * v.hx + dy * v.hy, across = -dx * v.hy + dy * v.hx;
+    if (Math.abs(along) < v.len / 2 + R_PLAYER && Math.abs(across) < v.wid / 2 + R_PLAYER) return true;
+  }
+  return false;
+};
+const hitsBuilding = (x, y) => {
+  const list = grid.at(x, y);
+  for (let i = 0; i < list.length; i++) { const s = list[i]; if (x > s.x0 - R_PLAYER && x < s.x1 + R_PLAYER && y > s.y0 - R_PLAYER && y < s.y1 + R_PLAYER) return true; }
+  return false;
+};
+const hits = (x, y) => hitsBuilding(x, y) || hitsVehicle(x, y);
 const LIM = (N * P) / 2 + 2 * P;
 
 function updatePlayer(dt) {
@@ -80,7 +96,8 @@ function updateCamera(dt) {
   for (let t = 1.2; t <= d; t += 0.6) {
     const px = focus.x + dx * t, py = focus.y + dy * t, pz = focus.z + dz * t;
     let hit = false;
-    for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (px > s.x0 - 0.5 && px < s.x1 + 0.5 && pz > s.y0 - 0.5 && pz < s.y1 + 0.5 && py < s.h + 0.5) { hit = true; break; } }
+    const cell = grid.at(px, pz);
+    for (let i = 0; i < cell.length; i++) { const s = cell[i]; if (px > s.x0 - 0.5 && px < s.x1 + 0.5 && pz > s.y0 - 0.5 && pz < s.y1 + 0.5 && py < s.h + 0.5) { hit = true; break; } }
     if (hit) { dd = Math.max(2.8, t - 0.9); break; }
   }
   camTarget.set(focus.x + dx * dd, Math.max(0.6, focus.y + dy * dd), focus.z + dz * dd);
