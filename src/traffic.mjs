@@ -1,6 +1,8 @@
 // Gaadi sim: lanes + turns ka path graph, IDM following, signal, spillback, insaan/player ke liye rukna.
 import { DIRS, HS, LANE, leftOf } from './config.mjs';
 
+const CELL = 24, KMUL = 1000003; // obstacle lookup ke grid cell (m) aur hash multiplier
+
 export const VTYPES = {
   car:  { len: 4.2, wid: 1.8, v0: [10, 13.5], a: 2.2, b: 3.0, s0: 2.0, T: 1.2 },
   bike: { len: 2.0, wid: 0.75, v0: [9, 13], a: 3.2, b: 4.0, s0: 1.3, T: 0.9 },
@@ -38,6 +40,7 @@ export class Traffic {
     this.laneOut = city.inters.map(() => [null, null, null, null]);
     this.turn = city.inters.map(() => [0, 1, 2, 3].map(() => [null, null, null, null]));
     this.vehicles = [];
+    this._near = new Map();
     this.stats = { enters: 0, redEnters: 0, yellowEnters: 0 };
     this._tmp = { x: 0, y: 0, dx: 0, dy: 0 };
     this._tmp2 = { x: 0, y: 0, dx: 0, dy: 0 };
@@ -137,8 +140,36 @@ export class Traffic {
   }
 
   update(dt, obstacles) {
+    this._near = this._bucket(obstacles || []);
     let rem = Math.min(dt, 0.25);
     while (rem > 1e-6) { const h = Math.min(rem, 0.05); this._step(h, obstacles); rem -= h; }
+  }
+
+  // obstacles ko cells me baant do: har gaadi sirf paas wale cells dekhe (poora list nahi)
+  _bucket(list) {
+    const m = new Map();
+    for (const o of list) {
+      const k = Math.floor(o[0] / CELL) * KMUL + Math.floor(o[1] / CELL);
+      let a = m.get(k); if (!a) { a = []; m.set(k, a); } a.push(o);
+    }
+    return m;
+  }
+  _nearObs(x, y) {
+    const out = [], cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const a = this._near.get((cx + i) * KMUL + (cy + j));
+      if (a) for (const o of a) out.push(o);
+    }
+    return out;
+  }
+
+  // do turn raaste takraate hain? same disha: queue hai (nahi). Opposite ki seedhi/bayein (left) turn: nahi.
+  // Dayein (right) turn ya perpendicular disha: haan.
+  _conflict(a, b) {
+    if (a.din === b.din) return false;
+    if ((b.din + 2) % 4 !== a.din) return true;
+    const rightA = (a.dout - a.din + 4) % 4 === 1, rightB = (b.dout - b.din + 4) % 4 === 1;
+    return rightA || rightB;
   }
 
   _step(h, obstacles) {
@@ -228,10 +259,13 @@ export class Traffic {
         }
         // dusri disha ki gaadi abhi chauraahe me hai to ruko (clear hone do)
         if (!hold) {
-          const tt = this.turn[p.inter];
+          // sirf wo turns jo is gaadi ke raaste se takraati hain (opposite seedhi/left se nahi)
+          const tt = this.turn[p.inter], me = v.next;
           for (let d2 = 0; d2 < 4 && !hold; d2++) {
-            if (d2 === p.din) continue;
-            for (let o2 = 0; o2 < 4; o2++) { const t = tt[d2][o2]; if (t && t.vehicles.length) { hold = true; break; } }
+            for (let o2 = 0; o2 < 4; o2++) {
+              const t = tt[d2][o2];
+              if (t && t !== me && t.vehicles.length && this._conflict(me, t)) { hold = true; break; }
+            }
           }
         }
       }
@@ -239,10 +273,11 @@ export class Traffic {
     }
 
     // insaan / player saamne
-    if (obstacles && obstacles.length) {
+    const cand = this._nearObs(v.x, v.y);
+    if (cand.length) {
       const o = sample(p, v.s, this._tmp2);
-      for (let k = 0; k < obstacles.length; k++) {
-        const ox = obstacles[k][0] - o.x, oy = obstacles[k][1] - o.y;
+      for (let k = 0; k < cand.length; k++) {
+        const ox = cand[k][0] - o.x, oy = cand[k][1] - o.y;
         if (ox > 22 || ox < -22 || oy > 22 || oy < -22) continue;
         const fwd = ox * o.dx + oy * o.dy;
         if (fwd < 0.3 || fwd > 16) continue;

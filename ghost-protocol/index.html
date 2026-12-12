@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0e0b">
+<title>Ghost Protocol</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud">
+  <div id="top">
+    <div id="clock"><span id="ctime">16:30</span><button id="cspeed" type="button">x1</button></div>
+    <div id="fps"></div>
+  </div>
+  <canvas id="mini"></canvas>
+  <div id="hint">Joystick se chal. Screen pe drag karke camera ghuma. Gaadiyan aur log asli me chal rahe hain.</div>
+</div>
+
+<div id="joy"><div id="knob"></div></div>
+<button id="runbtn" type="button">DAUD</button>
+
+<div id="loading">Shehar ban raha hai...</div>
+<noscript>JavaScript chahiye.</noscript>
+<script src="dist/game.js"></script>
+</body>
+</html>

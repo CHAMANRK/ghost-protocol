@@ -1,5 +1,5 @@
 // HUD: ghadi, FPS, minimap.
-import { N, P, R, ORIGIN } from './config.mjs';
+import { N, P } from './config.mjs';
 
 export class Hud {
   constructor(city, clock) {
@@ -56,4 +56,3 @@ export class Hud {
     if (now - this._lastMini > 120) { this._lastMini = now; this.mini2(vehicles, player); }
   }
 }
-void R; void ORIGIN;

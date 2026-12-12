@@ -9,6 +9,7 @@ export const HALF = R / 2;
 export const ORIGIN = -(N * P) / 2;
 export const FLOOR = 3.6;    // ek manzil ki unchai
 export const CURB = 0.15;    // footpath ki unchai
+export const SHADOW_MAP = 2048; // sun shadow ka size; phone slow ho to 1024
 
 // 0 east, 1 south, 2 west, 3 north
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];

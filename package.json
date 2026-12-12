@@ -1,6 +1,6 @@
 {
   "name": "ghost-protocol",
-  "version": "0.003.0",
+  "version": "0.004.0",
   "private": true,
   "description": "Ghost Protocol - zinda 3D shehar + fake hacking game",
   "scripts": {

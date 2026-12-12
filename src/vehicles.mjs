@@ -18,6 +18,8 @@ function carGeo() {
   g.box(2.07, 0.38, 0, 0.12, 0.2, 1.74, DARK);
   g.box(-2.07, 0.38, 0, 0.12, 0.2, 1.74, DARK);
   for (const sx of [1.3, -1.3]) for (const sz of [0.9, -0.9]) g.cyl(sx, 0.33, sz, 0.33, 0.24, RUBBER, 8, 'z');
+  g.box(2.12, 0.56, 0, 0.02, 0.16, 0.44, '#e9e9e4');   // aage ki number plate
+  g.box(-2.12, 0.56, 0, 0.02, 0.16, 0.44, '#e9e9e4');  // peeche ki number plate
   return g.build();
 }
 function bikeGeo() {
@@ -73,6 +75,15 @@ const LAMPS = {
   bus:  [[4.78, 1.0, 0.9, 0], [4.78, 1.0, -0.9, 0], [-4.78, 1.15, 0.9, 1], [-4.78, 1.15, -0.9, 1]],
 };
 const BEAM = { car: [8, 3.4], bike: [6, 1.8], auto: [6, 2.6], bus: [10, 4] };
+
+// brake: tez brake ya road pe bilkul ruki hui gaadi (signal pe) = peeche ki batti roshan
+const RED_ON = new Color(1, 0.12, 0.08), _tmpRed = new Color();
+function brakeAmt(v) {
+  let b = Math.min(1, Math.max(0, (-v.acc - 0.6) / 2.0));
+  if (v.v < 0.5) b = Math.max(b, 0.6);
+  return b;
+}
+function rearColor(b) { const k = 0.55 + 0.9 * b; return _tmpRed.setRGB(RED_ON.r * k, RED_ON.g * k, RED_ON.b * k); }
 
 const dummy = new Object3D();
 const SHIRTS = ['#c9c4b4', '#4a6a8a', '#a8503c', '#5c8a52', '#d2b04a', '#7a4a6a', '#2f3a44'].map((c) => new Color(c));
@@ -131,6 +142,8 @@ export class Vehicles {
         dummy.position.set(wx, L[j][1] + 0.03, wz); dummy.rotation.set(0, rot, 0); dummy.updateMatrix();
         this.lamps.setMatrixAt(i * 4 + j, dummy.matrix);
       }
+      const br = brakeAmt(v);
+      for (let j = 0; j < 4; j++) if (L[j][3]) this.lamps.setColorAt(i * 4 + j, rearColor(br));
       const B = BEAM[v.type], c2 = Math.cos(rot), s2 = Math.sin(rot);
       const off = v.len / 2 + B[0] / 2 - 0.5;
       dummy.position.set(v.x + off * c2, 0.07, v.y - off * s2); dummy.rotation.set(0, rot, 0); dummy.scale.set(B[0], 1, B[1]); dummy.updateMatrix();
@@ -140,6 +153,7 @@ export class Vehicles {
     for (const t of Object.keys(this.meshes)) this.meshes[t].instanceMatrix.needsUpdate = true;
     this.riders.instanceMatrix.needsUpdate = true;
     this.lamps.instanceMatrix.needsUpdate = true;
+    if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
     this.beams.instanceMatrix.needsUpdate = true;
     this.lamps.material.color.setScalar(0.4 + 0.6 * night);
     this.beams.material.opacity = 0.55 * night;

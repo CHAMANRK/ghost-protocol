@@ -2,7 +2,7 @@
 import { buildCity } from '../src/city.mjs';
 import { Signal } from '../src/signals.mjs';
 import { Traffic, VTYPES } from '../src/traffic.mjs';
-import { Peds } from '../src/peds.mjs';
+import { Peds, pedHitsVehicle } from '../src/peds.mjs';
 import { RNG } from '../src/rng.mjs';
 import { N } from '../src/config.mjs';
 
@@ -99,6 +99,20 @@ console.log('== Insaan: 28 game ghante (0.5 game min = 1 sec) ==');
   console.log('       peak visible by hour:', JSON.stringify(sampleHours));
 }
 
+console.log('== Gaadi + insaan saath (v0.004): overlap nahi ==');
+{
+  const w = makeWorld(9, 8.0);
+  let overlaps = 0, pedSteps = 0;
+  for (let step = 0; step < 3000; step++) {   // 300 sec, subah 8 baje
+    w.signals.forEach((s) => s.update(0.1));
+    w.traffic.update(0.1, w.peds.visible.map((p) => [p.x, p.y]));
+    w.peds.update(0.1, 8.0, w.traffic.vehicles);
+    for (const p of w.peds.list) if (p.st === 'walk') { pedSteps++; if (pedHitsVehicle(p.x, p.y, w.traffic.vehicles)) overlaps++; }
+  }
+  check('insaan gaadi ke box me nahi (overlap 0)', overlaps === 0, overlaps + '/' + pedSteps);
+  check('insaan ko chalne ka mauka mila', pedSteps > 1000, String(pedSteps));
+}
+
 console.log('== Determinism ==');
 {
   const run = () => {
@@ -127,7 +141,7 @@ console.log('== Player/insaan saamne aaye to gaadi rukti hai ==');
   let hit = false;
   for (let i = 0; i < 400; i++) {
     // lane ke signal ko green rakho taaki sirf insaan rok sake
-    w.signals[lane.inter].t = 0.5 + (lane.din === 0 ? 0 : 0); w.signals[lane.inter]._locate();
+    w.signals[lane.inter].forceGreen(lane.din);
     w.traffic.update(0.05, [[mid.x, mid.y]]);
     const d = Math.hypot(v.x - mid.x, v.y - mid.y);
     if (d < 1.2 && v.path === lane) hit = true;

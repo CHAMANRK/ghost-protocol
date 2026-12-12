@@ -1,9 +1,15 @@
 // Insaan: low-poly log (instanced, 7 hisse) + player ka apna model. Chalte waqt taange/baanhein jhoolti hain.
 import {
-  InstancedMesh, MeshLambertMaterial, Mesh, Group, Matrix4, Quaternion, Vector3, Color, DynamicDrawUsage,
+  InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, Mesh, Group, Matrix4, Quaternion, Vector3, Color, DynamicDrawUsage,
+  CircleGeometry,
 } from 'three';
 import { GeoBuilder } from './geo.mjs';
 import { groundH } from './city.mjs';
+import { glowTexture } from './textures.mjs';
+
+// pair ke neeche halka dhundhla dhabba (contact shadow): soft radial texture, kaala, transparent
+const BLOB_GEO = new CircleGeometry(0.42, 14); BLOB_GEO.rotateX(-Math.PI / 2);
+const BLOB_MAT = new MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 const SKIN = ['#f0c8a4', '#dfab81', '#c58a5c', '#a56a42', '#7a4a2c'];
 const SHIRT = ['#d9d4c7', '#2f4858', '#b5523b', '#6a8f5a', '#c9a227', '#3b5b8c', '#8c4a6b', '#e8e2d0', '#4a4a4a', '#a14b3a', '#5b8c85', '#c97b3a'];
@@ -23,6 +29,7 @@ const Z = new Vector3(0, 0, 1);
 const _m = new Matrix4(), _base = new Matrix4(), _q = new Quaternion(), _qy = new Quaternion(), _v = new Vector3(), _one = new Vector3(1, 1, 1), _s = new Vector3();
 const _zero = new Matrix4().makeScale(0, 0, 0);
 const Y = new Vector3(0, 1, 0);
+const _s2 = new Vector3(), _id = new Quaternion();
 
 export class Humans {
   constructor(scene, peds) {
@@ -30,6 +37,9 @@ export class Humans {
     const g = GEO();
     const mk = (geo) => { const m = new InstancedMesh(geo, new MeshLambertMaterial({ vertexColors: true }), peds.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; };
     this.m = { torso: mk(g.torso), head: mk(g.head), hair: mk(g.hair), legL: mk(g.leg), legR: mk(g.leg), armL: mk(g.arm), armR: mk(g.arm) };
+    this.blob = new InstancedMesh(BLOB_GEO, BLOB_MAT, peds.length);
+    this.blob.instanceMatrix.setUsage(DynamicDrawUsage); this.blob.frustumCulled = false;
+    scene.add(this.blob);
     peds.forEach((p, i) => {
       const L = p.look, shirt = new Color(SHIRT[L.shirt]), skin = new Color(SKIN[L.skin]), pants = new Color(PANTS[L.pants]), hair = new Color(HAIR[L.hair]);
       this.m.torso.setColorAt(i, shirt); this.m.head.setColorAt(i, skin); this.m.hair.setColorAt(i, hair);
@@ -46,16 +56,19 @@ export class Humans {
   update() {
     const m = this.m;
     this.peds.forEach((p, i) => {
-      if (p.st === 'inside') { for (const k in m) m[k].setMatrixAt(i, _zero); return; }
+      if (p.st === 'inside') { for (const k in m) m[k].setMatrixAt(i, _zero); this.blob.setMatrixAt(i, _zero); return; }
       const sw = p.moving ? Math.sin(p.phase) * 0.7 : 0;
       _qy.setFromAxisAngle(Y, -Math.atan2(p.hy, p.hx));
       _s.set(p.look.h, p.look.h, p.look.h);
       _base.compose(_v.set(p.x, groundH(p.x, p.y), p.y), _qy, _s);
+      _s2.set(p.look.h, 1, p.look.h);
+      this.blob.setMatrixAt(i, _m.compose(_v.set(p.x, groundH(p.x, p.y) + 0.03, p.y), _id, _s2));
       this._put(m.torso, i, 0, 0, 0, 0); this._put(m.head, i, 0, 0, 0, 0); this._put(m.hair, i, 0, 0, 0, 0);
       this._put(m.legL, i, 0, 0.82, 0.12, sw); this._put(m.legR, i, 0, 0.82, -0.12, -sw);
       this._put(m.armL, i, 0, 1.4, 0.32, -sw * 0.8); this._put(m.armR, i, 0, 1.4, -0.32, sw * 0.8);
     });
     for (const k in m) { m[k].instanceMatrix.needsUpdate = true; if (m[k].instanceColor) m[k].instanceColor.needsUpdate = true; }
+    this.blob.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -72,14 +85,15 @@ export class PlayerModel {
     this.armL = new Group(); this.armL.position.set(0, 1.4, 0.32); root.add(this.armL); add(g.arm, '#2e4a3f', this.armL);
     this.armR = new Group(); this.armR.position.set(0, 1.4, -0.32); root.add(this.armR); add(g.arm, '#2e4a3f', this.armR);
     // peeth pe chhota laptop bag (hacker!)
-    const bag = add(part(0.18, 0.4, 0.34, 1.15), '#23282c', root, -0.2, 0, 0);
-    void bag;
+    add(part(0.18, 0.4, 0.34, 1.15), '#23282c', root, -0.2, 0, 0); // peeth pe bag
     root.scale.setScalar(1.05);
     this.root = root; this.phase = 0;
+    this.blob = new Mesh(BLOB_GEO, BLOB_MAT); this.blob.scale.set(1.15, 1, 1.15); scene.add(this.blob);
     scene.add(root);
   }
   update(x, y, z, yaw, speed, dt) {
     this.root.position.set(x, z, y);
+    this.blob.position.set(x, z + 0.03, y);
     this.root.rotation.y = yaw;
     const moving = speed > 0.2;
     this.phase += dt * speed * 3.4;

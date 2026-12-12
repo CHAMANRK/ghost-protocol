@@ -1,8 +1,21 @@
 // Insaan sim: roz ki routine (ghar -> kaam -> ghoomna -> ghar), footpath graph pe chalna, sadak sirf crossing phase me paar.
+// v0.004: gaadi ke box me qadam nahi rakhte, ruk jaate hain.
+export const PED_R = 0.35;
+
+// insaan (x,y) gaadi ke oriented box me hai? (gaadi ka box + insaan ka radius)
+export function pedHitsVehicle(x, y, vehicles) {
+  for (const v of vehicles) {
+    const dx = x - v.x, dy = y - v.y;
+    const along = dx * v.hx + dy * v.hy, across = -dx * v.hy + dy * v.hx;
+    if (Math.abs(along) < v.len / 2 + PED_R && Math.abs(across) < v.wid / 2 + PED_R) return true;
+  }
+  return false;
+}
 export class Peds {
   constructor(city, signals, rng, count, startHour) {
     this.city = city; this.signals = signals; this.rng = rng;
     this.list = [];
+    this.veh = [];
     const nodes = city.nodes;
     // har 4th node ko "darwaza" maan lo (imaarat ke saamne ka footpath)
     const doors = nodes.filter((n, i) => i % 2 === 0);
@@ -49,6 +62,15 @@ export class Peds {
   }
 
   _edge(a, b) { return this.city.adj[a].find((e) => e.to === b); }
+
+  // edge pe t ke hisaab se insaan ki asli jagah (lateral offset ke saath)
+  _posAt(p, t) {
+    const A = this.city.nodes[p.a], B = this.city.nodes[p.b];
+    const x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t;
+    const dl = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+    const dx = (B.x - A.x) / dl, dy = (B.y - A.y) / dl;
+    return [x - dy * p.lat, y + dx * p.lat];
+  }
 
   _place(p) {
     const A = this.city.nodes[p.a], B = this.city.nodes[p.b];
@@ -103,7 +125,8 @@ export class Peds {
 
   get visible() { return this.list.filter((p) => p.st !== 'inside'); }
 
-  update(dt, hour) {
+  update(dt, hour, vehicles = []) {
+    this.veh = vehicles;
     if (hour < 4) for (const p of this.list) p.wentToday = false;
     for (const p of this.list) this._tick(p, dt, hour);
   }
@@ -126,7 +149,11 @@ export class Peds {
         p.moving = true;
         const e = this._edge(p.a, p.b);
         const sp = p.speed * (e.cross >= 0 ? 1.25 : 1);
-        p.t += (sp * dt) / (e.len || 1);
+        const nt = Math.min(1, p.t + (sp * dt) / (e.len || 1));
+        // aage gaadi hai to ruk jao (gaadi ke box me qadam nahi)
+        const q = this._posAt(p, nt);
+        if (pedHitsVehicle(q[0], q[1], this.veh)) { p.moving = false; break; }
+        p.t = nt;
         p.phase += dt * sp * 4.2;
         if (p.t >= 1) {
           p.crossing = false;

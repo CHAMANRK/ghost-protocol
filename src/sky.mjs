@@ -1,3 +1,4 @@
+import { SHADOW_MAP } from './config.mjs';
 // Aasmaan, roshni, din-raat. update(hour) se sab badalta hai.
 import {
   Color, HemisphereLight, DirectionalLight, Fog, Mesh, SphereGeometry, MeshBasicMaterial, Points, BufferGeometry,
@@ -18,7 +19,7 @@ export class Sky {
     this.hemi = new HemisphereLight(0xffffff, 0x444444, 1);
     this.sun = new DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
     const c = this.sun.shadow.camera; c.left = -75; c.right = 75; c.top = 75; c.bottom = -75; c.near = 10; c.far = 800;
     this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.6;
     this.moon = new DirectionalLight(0x8fa6ff, 0);

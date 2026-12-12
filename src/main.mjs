@@ -1,4 +1,4 @@
-// Ghost Protocol v0.003: zinda 3D shehar. Sab jodta hai: sim + render + player + camera.
+// Ghost Protocol v0.004: zinda 3D shehar. Sab jodta hai: sim + render + player + camera.
 import { WebGLRenderer, Scene, PerspectiveCamera, PCFShadowMap, Vector3, Color } from 'three';
 import { buildCity, groundH } from './city.mjs';
 import { Signal } from './signals.mjs';
@@ -103,9 +103,20 @@ function updateCamera(dt) {
   camTarget.set(focus.x + dx * dd, Math.max(0.6, focus.y + dy * dd), focus.z + dz * dd);
   camPos.lerp(camTarget, Math.min(1, dt * 14));
   camera.position.copy(camPos);
+  shakeT += dt;
+  const sh = controls.run ? 0.045 * Math.min(1, player.speed / 6.6) : 0;
+  camera.position.x += Math.sin(shakeT * 23) * sh;
+  camera.position.y += Math.sin(shakeT * 31 + 1) * sh * 0.6;
   camera.lookAt(focus);
 }
 camPos.set(player.x, 4, player.y + 9);
+
+// DAUD pe FOV 62 -> 70 (smooth) aur tez chalne pe halka shake
+let shakeT = 0;
+function updateFov(dt) {
+  const want = controls.run ? 70 : 62;
+  if (Math.abs(camera.fov - want) > 0.01) { camera.fov += (want - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
+}
 
 const obstacles = [];
 function resize() {
@@ -127,8 +138,9 @@ function frame(now) {
   for (const p of peds.list) if (p.st !== 'inside') obstacles.push([p.x, p.y]);
   obstacles.push([player.x, player.y]);
   traffic.update(dt, obstacles);
-  peds.update(dt, clock.hour);
+  peds.update(dt, clock.hour, traffic.vehicles);
 
+  updateFov(dt);
   updateCamera(dt);
   const { night } = sky.update(clock.hour, focus, camera.position);
   world.updateSignals(signals);
